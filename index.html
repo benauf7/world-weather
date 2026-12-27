@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حالة الطقس في كل بلد</title>
+<meta name="description" content="صفحة واحدة تعرض حالة الطقس الحالية في كل بلد في العالم، بالعربي، مع بحث سريع.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌤️</text></svg>">
+<style>
+  :root{
+    --bg:#0b1220; --bg2:#0f1a2e; --card:rgba(255,255,255,.045); --card2:rgba(255,255,255,.08);
+    --line:rgba(255,255,255,.09); --txt:#eaf1ff; --dim:#93a4c3; --accent:#5ee0c0; --warm:#ffb454;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1200px 700px at 85% -10%, #17325c 0%, transparent 60%),
+      radial-gradient(900px 600px at 0% 0%, #10303a 0%, transparent 55%),
+      linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%);
+    background-attachment:fixed;
+    color:var(--txt);
+    font-family:"Segoe UI",Tahoma,system-ui,-apple-system,"Noto Naskh Arabic",sans-serif;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  header{
+    position:sticky;top:0;z-index:20;
+    padding:18px 20px 14px;
+    background:rgba(11,18,32,.82);
+    backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--line);
+  }
+  .wrap{max-width:1180px;margin:0 auto}
+  h1{margin:0 0 4px;font-size:clamp(20px,2.6vw,27px);letter-spacing:.2px}
+  .sub{margin:0;color:var(--dim);font-size:13.5px;line-height:1.7}
+  .bar{display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap}
+  .searchwrap{position:relative;flex:1 1 280px;min-width:0}
+  .searchwrap svg{position:absolute;inset-inline-start:14px;top:50%;transform:translateY(-50%);opacity:.5}
+  #q{
+    width:100%;padding:13px 44px 13px 16px;border-radius:14px;
+    border:1px solid var(--line);background:var(--card);color:var(--txt);
+    font-size:15px;font-family:inherit;outline:none;transition:.2s;
+  }
+  #q::placeholder{color:#7f90ae}
+  #q:focus{border-color:rgba(94,224,192,.55);background:rgba(94,224,192,.07);box-shadow:0 0 0 4px rgba(94,224,192,.08)}
+  .btn{
+    border:1px solid var(--line);background:var(--card);color:var(--txt);
+    padding:12px 16px;border-radius:14px;font-size:14px;font-family:inherit;cursor:pointer;transition:.2s;
+    display:inline-flex;align-items:center;gap:7px;white-space:nowrap;
+  }
+  .btn:hover{background:var(--card2);border-color:rgba(255,255,255,.2)}
+  .btn:active{transform:scale(.98)}
+  #count{color:var(--dim);font-size:13px;padding:0 4px}
+  main{max-width:1180px;margin:0 auto;padding:18px 20px 40px}
+  #grid{
+    display:grid;gap:12px;
+    grid-template-columns:repeat(auto-fill,minmax(158px,1fr));
+  }
+  .card{
+    position:relative;
+    background:linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.025));
+    border:1px solid var(--line);border-radius:18px;padding:13px 14px 12px;
+    cursor:pointer;transition:transform .16s ease, border-color .16s ease, background .16s ease;
+    overflow:hidden;min-height:148px;
+    display:flex;flex-direction:column;gap:2px;
+  }
+  .card:hover{transform:translateY(-3px);border-color:rgba(94,224,192,.45);background:linear-gradient(160deg, rgba(94,224,192,.1), rgba(255,255,255,.03))}
+  .card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .card .row1{display:flex;align-items:center;gap:8px}
+  .flag{width:26px;height:19px;border-radius:4px;object-fit:cover;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.16);background:rgba(255,255,255,.08)}
+  .flag-fallback{font-size:20px;line-height:1;width:auto;height:auto;box-shadow:none;background:none}
+  .name{font-size:14.5px;font-weight:650;margin:0;line-height:1.3;flex:1;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:2.6em}
+  .cap{color:var(--dim);font-size:11.5px;margin:1px 0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .temp{font-size:27px;font-weight:700;letter-spacing:-.5px;line-height:1;display:flex;align-items:center;gap:7px}
+  .ico{display:inline-flex;flex:none}
+  .desc{font-size:12px;color:#c8d6ee;margin-top:6px;min-height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .meta{display:flex;gap:9px;margin-top:auto;padding-top:9px;color:var(--dim);font-size:10.5px;flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
+  .badge{
+    position:absolute;inset-inline-end:10px;top:10px;
+    background:rgba(94,224,192,.16);color:var(--accent);border:1px solid rgba(94,224,192,.3);
+    font-size:10px;padding:2px 7px;border-radius:999px;
+  }
+  .loading .temp,.loading .desc{color:#5f7292}
+  .err{color:#ff9a8b}
+  .pulse{animation:p 1.4s ease-in-out infinite}
+  @keyframes p{0%,100%{opacity:.45}50%{opacity:.9}}
+  .empty{color:var(--dim);text-align:center;padding:60px 10px;font-size:15px;grid-column:1/-1}
+  /* modal */
+  .modal{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(4,8,16,.72);backdrop-filter:blur(6px)}
+  .modal[hidden]{display:none}
+  .sheet{
+    width:min(460px,100%);max-height:88vh;overflow:auto;
+    background:linear-gradient(170deg,#152441,#0e1728);
+    border:1px solid rgba(255,255,255,.14);border-radius:22px;padding:20px;
+    box-shadow:0 24px 60px rgba(0,0,0,.55);
+  }
+  .sheet .head{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  .sheet .head .flag{width:42px;height:30px;border-radius:5px}
+  .sheet .head .flag-fallback{font-size:32px;width:auto;height:auto}
+  .sheet h2{margin:0;font-size:20px}
+  .sheet .cap2{color:var(--dim);font-size:12.5px;margin:2px 0 0}
+  .close{margin-inline-start:auto;background:transparent;border:1px solid var(--line);color:var(--dim);border-radius:12px;width:34px;height:34px;font-size:16px;cursor:pointer}
+  .big{display:flex;align-items:center;gap:14px;margin:16px 0 4px}
+  .big .t{font-size:44px;font-weight:700;letter-spacing:-1px;line-height:1}
+  .big .ic{display:inline-flex;flex:none}
+  .big .d{color:#c8d6ee;font-size:14px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+  .cell{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+  .cell .k{color:var(--dim);font-size:11.5px;margin-bottom:3px}
+  .cell .v{font-size:15px;font-weight:600}
+  .foot{color:#6f7f9c;font-size:11.5px;text-align:center;margin-top:26px;line-height:1.9}
+  .foot a{color:#8fb4e8;text-decoration:none}
+  @media (max-width:520px){
+    #grid{grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:10px}
+    header{padding:14px 14px 12px}
+    main{padding:14px 14px 30px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>حالة الطقس في كل بلد</h1>
+    <p class="sub">اكتب اسم أي بلد وشوف حالته دلوقتي — <span id="loaded">بيتحمّل…</span></p>
+    <div class="bar">
+      <div class="searchwrap">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+        <input id="q" type="search" placeholder="ابحث بالعربي أو الإنجليزي… (مثال: مصر / Japan)" autocomplete="off" autofocus>
+      </div>
+      <button class="btn" id="refresh" title="تحديث البيانات">↻ تحديث</button>
+      <span id="count"></span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div id="grid"></div>
+  <p class="foot">
+    بيانات الطقس من <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> — مجانية ومن غير مفتاح API.<br>
+    آخر تحديث: <span id="stamp">—</span>
+  </p>
+</main>
+
+<div class="modal" id="modal" hidden>
+  <div class="sheet" id="sheet"></div>
+</div>
+
+<script>
+const COUNTRIES = [{"c":"IS","n":"آيسلندا","e":"Iceland","cap":"ريكيافيك","lat":64.135,"lon":-21.895,"f":"🇮🇸"},{"c":"AZ","n":"أذربيجان","e":"Azerbaijan","cap":"باكو","lat":40.378,"lon":49.892,"f":"🇦🇿"},{"c":"TF","n":"أراض فرنسية جنوبية وأنتارتيكية","e":"French Southern and Antarctic Lands","cap":"Port-aux-Français","lat":-49.349,"lon":70.219,"f":"🇹🇫"},{"c":"AM","n":"أرمينيا","e":"Armenia","cap":"يريفان","lat":40.178,"lon":44.513,"f":"🇦🇲"},{"c":"AW","n":"أروبا","e":"Aruba","cap":"أورنجستاد","lat":12.524,"lon":-70.027,"f":"🇦🇼"},{"c":"AU","n":"أستراليا","e":"Australia","cap":"كانبرا","lat":-35.283,"lon":149.128,"f":"🇦🇺"},{"c":"AF","n":"أفغانستان","e":"Afghanistan","cap":"كابل","lat":34.528,"lon":69.172,"f":"🇦🇫"},{"c":"AL","n":"ألبانيا","e":"Albania","cap":"تيرانا","lat":41.327,"lon":19.819,"f":"🇦🇱"},{"c":"DE","n":"ألمانيا","e":"Germany","cap":"برلين","lat":52.524,"lon":13.411,"f":"🇩🇪"},{"c":"AQ","n":"أنتارتيكا","e":"Antarctica","cap":"ماكموردو","lat":-77.85,"lon":166.67,"f":"🇦🇶"},{"c":"AG","n":"أنتيغوا وباربودا","e":"Antigua and Barbuda","cap":"Saint John’s","lat":17.121,"lon":-61.843,"f":"🇦🇬"},{"c":"AD","n":"أندورا","e":"Andorra","cap":"أندورا لا فيلا","lat":42.508,"lon":1.521,"f":"🇦🇩"},{"c":"AI","n":"أنغويلا","e":"Anguilla","cap":"The Valley","lat":18.217,"lon":-63.058,"f":"🇦🇮"},{"c":"UZ","n":"أوزباكستان","e":"Uzbekistan","cap":"طشقند","lat":41.265,"lon":69.216,"f":"🇺🇿"},{"c":"UG","n":"أوغندا","e":"Uganda","cap":"كمبالا","lat":0.316,"lon":32.582,"f":"🇺🇬"},{"c":"UA","n":"أوكرانيا","e":"Ukraine","cap":"كييف","lat":50.455,"lon":30.524,"f":"🇺🇦"},{"c":"IE","n":"أيرلندا","e":"Ireland","cap":"دبلن","lat":53.333,"lon":-6.249,"f":"🇮🇪"},{"c":"ET","n":"إثيوبيا","e":"Ethiopia","cap":"أديس أبابا","lat":9.025,"lon":38.747,"f":"🇪🇹"},{"c":"ER","n":"إريتريا","e":"Eritrea","cap":"أسمرة","lat":15.338,"lon":38.932,"f":"🇪🇷"},{"c":"ES","n":"إسبانيا","e":"Spain","cap":"مدريد","lat":40.416,"lon":-3.703,"f":"🇪🇸"},{"c":"EE","n":"إستونيا","e":"Estonia","cap":"تالين","lat":59.437,"lon":24.754,"f":"🇪🇪"},{"c":"IL","n":"إسرائيل","e":"Israel","cap":"القدس","lat":31.769,"lon":35.216,"f":"🇮🇱"},{"c":"SZ","n":"إسواتيني","e":"Eswatini","cap":"لوبامبا","lat":-26.467,"lon":31.2,"f":"🇸🇿"},{"c":"IO","n":"إقليم المحيط الهندي البريطاني","e":"British Indian Ocean Territory","cap":"دييجو جارسيا","lat":-7.31,"lon":72.41,"f":"🇮🇴"},{"c":"ID","n":"إندونيسيا","e":"Indonesia","cap":"جاكارتا","lat":-6.215,"lon":106.845,"f":"🇮🇩"},{"c":"IR","n":"إيران","e":"Iran","cap":"طهران","lat":35.694,"lon":51.422,"f":"🇮🇷"},{"c":"IT","n":"إيطاليا","e":"Italy","cap":"روما","lat":41.892,"lon":12.511,"f":"🇮🇹"},{"c":"AR","n":"الأرجنتين","e":"Argentina","cap":"بوينس آيرس","lat":-34.613,"lon":-58.377,"f":"🇦🇷"},{"c":"JO","n":"الأردن","e":"Jordan","cap":"عمّان","lat":31.955,"lon":35.945,"f":"🇯🇴"},{"c":"UY","n":"الأوروغواي","e":"Uruguay","cap":"مونتفيدو","lat":-34.903,"lon":-56.188,"f":"🇺🇾"},{"c":"EC","n":"الإكوادور","e":"Ecuador","cap":"كيتو","lat":-0.23,"lon":-78.525,"f":"🇪🇨"},{"c":"AE","n":"الإمارات","e":"United Arab Emirates","cap":"أبوظبي","lat":24.451,"lon":54.397,"f":"🇦🇪"},{"c":"BH","n":"البحرين","e":"Bahrain","cap":"المنامة","lat":26.228,"lon":50.586,"f":"🇧🇭"},{"c":"BR","n":"البرازيل","e":"Brazil","cap":"برازيليا","lat":-15.78,"lon":-47.93,"f":"🇧🇷"},{"c":"PT","n":"البرتغال","e":"Portugal","cap":"لشبونة","lat":38.725,"lon":-9.15,"f":"🇵🇹"},{"c":"BS","n":"البهاما","e":"Bahamas","cap":"ناساو","lat":25.058,"lon":-77.343,"f":"🇧🇸"},{"c":"BA","n":"البوسنة والهرسك","e":"Bosnia and Herzegovina","cap":"سراييفو","lat":43.849,"lon":18.356,"f":"🇧🇦"},{"c":"CZ","n":"التشيك","e":"Czechia","cap":"براغ","lat":50.088,"lon":14.421,"f":"🇨🇿"},{"c":"ME","n":"الجبل الاسود","e":"Montenegro","cap":"بودغوريتسا","lat":42.441,"lon":19.263,"f":"🇲🇪"},{"c":"DZ","n":"الجزائر","e":"Algeria","cap":"الجزائر","lat":36.732,"lon":3.087,"f":"🇩🇿"},{"c":"BQ","n":"الجزر الكاريبية الهولندية","e":"Caribbean Netherlands","cap":"كراليندايك","lat":12.15,"lon":-68.267,"f":""},{"c":"DK","n":"الدنمارك","e":"Denmark","cap":"كوبنهاغن","lat":55.676,"lon":12.566,"f":"🇩🇰"},{"c":"SA","n":"السعودية","e":"Saudi Arabia","cap":"الرياض","lat":24.688,"lon":46.722,"f":"🇸🇦"},{"c":"SV","n":"السلفادور","e":"El Salvador","cap":"سان سلفادور","lat":13.689,"lon":-89.187,"f":"🇸🇻"},{"c":"SN","n":"السنغال","e":"Senegal","cap":"داكار","lat":14.694,"lon":-17.444,"f":"🇸🇳"},{"c":"SD","n":"السودان","e":"Sudan","cap":"خرطوم","lat":15.552,"lon":32.532,"f":"🇸🇩"},{"c":"SE","n":"السويد","e":"Sweden","cap":"ستوكهولم","lat":59.329,"lon":18.069,"f":"🇸🇪"},{"c":"EH","n":"الصحراء الغربية","e":"Western Sahara","cap":"العيون","lat":27.14,"lon":-13.19,"f":"🇪🇭"},{"c":"SO","n":"الصومال","e":"Somalia","cap":"مقديشو","lat":2.037,"lon":45.344,"f":"🇸🇴"},{"c":"CN","n":"الصين","e":"China","cap":"بكين","lat":39.907,"lon":116.397,"f":"🇨🇳"},{"c":"IQ","n":"العراق","e":"Iraq","cap":"بغداد","lat":33.341,"lon":44.401,"f":"🇮🇶"},{"c":"GA","n":"الغابون","e":"Gabon","cap":"ليبرفيل","lat":0.392,"lon":9.454,"f":"🇬🇦"},{"c":"PH","n":"الفلبين","e":"Philippines","cap":"مانيلا","lat":14.604,"lon":120.982,"f":"🇵🇭"},{"c":"CM","n":"الكاميرون","e":"Cameroon","cap":"ياوندي","lat":3.867,"lon":11.517,"f":"🇨🇲"},{"c":"CD","n":"الكونغو","e":"DR Congo","cap":"كينشاسا","lat":-4.328,"lon":15.314,"f":"🇨🇩"},{"c":"KW","n":"الكويت","e":"Kuwait","cap":"مدينة الكويت","lat":29.367,"lon":47.974,"f":"🇰🇼"},{"c":"MV","n":"المالديف","e":"Maldives","cap":"Male","lat":4.175,"lon":73.509,"f":"🇲🇻"},{"c":"HU","n":"المجر","e":"Hungary","cap":"بودابست","lat":47.498,"lon":19.04,"f":"🇭🇺"},{"c":"MX","n":"المسكيك","e":"Mexico","cap":"مدينة مكسيكو","lat":19.428,"lon":-99.128,"f":"🇲🇽"},{"c":"MA","n":"المغرب","e":"Morocco","cap":"رباط","lat":34.013,"lon":-6.833,"f":"🇲🇦"},{"c":"GB","n":"المملكة المتحدة","e":"United Kingdom","cap":"لندن","lat":51.509,"lon":-0.126,"f":"🇬🇧"},{"c":"NO","n":"النرويج","e":"Norway","cap":"أوسلو","lat":59.913,"lon":10.746,"f":"🇳🇴"},{"c":"AT","n":"النمسا","e":"Austria","cap":"فيينا","lat":48.208,"lon":16.372,"f":"🇦🇹"},{"c":"NE","n":"النيجر","e":"Niger","cap":"نيامي","lat":13.514,"lon":2.11,"f":"🇳🇪"},{"c":"IN","n":"الهند","e":"India","cap":"دلهي الجديدة","lat":28.621,"lon":77.215,"f":"🇮🇳"},{"c":"US","n":"الولايات المتحدة","e":"United States","cap":"واشنطن","lat":38.895,"lon":-77.036,"f":"🇺🇸"},{"c":"JP","n":"اليابان","e":"Japan","cap":"طوكيو","lat":35.69,"lon":139.692,"f":"🇯🇵"},{"c":"YE","n":"اليمن","e":"Yemen","cap":"مطار صنعاء الدولي","lat":15.476,"lon":44.22,"f":"🇾🇪"},{"c":"GR","n":"اليونان","e":"Greece","cap":"أثينا","lat":37.984,"lon":23.728,"f":"🇬🇷"},{"c":"PG","n":"بابوا غينيا الجديدة","e":"Papua New Guinea","cap":"بورت مورسبي","lat":-9.477,"lon":147.151,"f":"🇵🇬"},{"c":"PY","n":"باراغواي","e":"Paraguay","cap":"أسونسيون","lat":-25.286,"lon":-57.647,"f":"🇵🇾"},{"c":"BB","n":"باربادوس","e":"Barbados","cap":"بريدج تاون","lat":13.107,"lon":-59.62,"f":"🇧🇧"},{"c":"PK","n":"باكستان","e":"Pakistan","cap":"إسلام آباد","lat":33.721,"lon":73.043,"f":"🇵🇰"},{"c":"PW","n":"بالاو","e":"Palau","cap":"Ngerulmud","lat":7.501,"lon":134.624,"f":"🇵🇼"},{"c":"BM","n":"برمودا","e":"Bermuda","cap":"هاميلتون","lat":32.295,"lon":-64.783,"f":"🇧🇲"},{"c":"BN","n":"بروناي","e":"Brunei","cap":"بندر سري بكاوان","lat":4.89,"lon":114.94,"f":"🇧🇳"},{"c":"BE","n":"بلجيكا","e":"Belgium","cap":"بروكسل","lat":50.85,"lon":4.349,"f":"🇧🇪"},{"c":"BG","n":"بلغاريا","e":"Bulgaria","cap":"صوفيا","lat":42.698,"lon":23.324,"f":"🇧🇬"},{"c":"BZ","n":"بليز","e":"Belize","cap":"بلموبان","lat":17.254,"lon":-88.764,"f":"🇧🇿"},{"c":"BD","n":"بنغلاديش","e":"Bangladesh","cap":"دكا","lat":23.71,"lon":90.407,"f":"🇧🇩"},{"c":"PA","n":"بنما","e":"Panama","cap":"Panama City","lat":8.994,"lon":-79.52,"f":"🇵🇦"},{"c":"BJ","n":"بنين","e":"Benin","cap":"بورتو نوفو","lat":6.496,"lon":2.604,"f":"🇧🇯"},{"c":"BT","n":"بوتان","e":"Bhutan","cap":"تيمفو","lat":27.466,"lon":89.642,"f":"🇧🇹"},{"c":"BW","n":"بوتسوانا","e":"Botswana","cap":"جابورون","lat":-24.655,"lon":25.909,"f":"🇧🇼"},{"c":"BF","n":"بوركينا فاسو","e":"Burkina Faso","cap":"واغادوغو","lat":12.366,"lon":-1.534,"f":"🇧🇫"},{"c":"BI","n":"بوروندي","e":"Burundi","cap":"Gitega","lat":-3.427,"lon":29.925,"f":"🇧🇮"},{"c":"PL","n":"بولندا","e":"Poland","cap":"وارسو","lat":52.23,"lon":21.012,"f":"🇵🇱"},{"c":"BO","n":"بوليفيا","e":"Bolivia","cap":"سوكري","lat":-19.033,"lon":-65.263,"f":"🇧🇴"},{"c":"PF","n":"بولينزيا الفرنسية","e":"French Polynesia","cap":"بابيتي","lat":-17.535,"lon":-149.568,"f":"🇵🇫"},{"c":"PR","n":"بويرتوريكو","e":"Puerto Rico","cap":"سان خوان","lat":18.466,"lon":-66.106,"f":"🇵🇷"},{"c":"PE","n":"بيرو","e":"Peru","cap":"ليما","lat":-12.043,"lon":-77.028,"f":"🇵🇪"},{"c":"BY","n":"بيلاروسيا","e":"Belarus","cap":"مينسك","lat":53.9,"lon":27.567,"f":"🇧🇾"},{"c":"TH","n":"تايلند","e":"Thailand","cap":"بانكوك","lat":13.754,"lon":100.501,"f":"🇹🇭"},{"c":"TW","n":"تايوان","e":"Taiwan","cap":"تايبيه","lat":25.053,"lon":121.526,"f":"🇹🇼"},{"c":"TM","n":"تركمانستان","e":"Turkmenistan","cap":"عشق آباد","lat":37.95,"lon":58.383,"f":"🇹🇲"},{"c":"TR","n":"تركيا","e":"Türkiye","cap":"أنقرة","lat":39.92,"lon":32.854,"f":"🇹🇷"},{"c":"TT","n":"ترينيداد وتوباغو","e":"Trinidad and Tobago","cap":"بورت أوف سبين","lat":10.667,"lon":-61.519,"f":"🇹🇹"},{"c":"TD","n":"تشاد","e":"Chad","cap":"انجمينا","lat":12.107,"lon":15.044,"f":"🇹🇩"},{"c":"CL","n":"تشيلي","e":"Chile","cap":"سانتياغو","lat":-33.457,"lon":-70.648,"f":"🇨🇱"},{"c":"TZ","n":"تنزانيا","e":"Tanzania","cap":"دودوما","lat":-6.172,"lon":35.739,"f":"🇹🇿"},{"c":"TG","n":"توغو","e":"Togo","cap":"لومي","lat":6.129,"lon":1.222,"f":"🇹🇬"},{"c":"TV","n":"توفالو","e":"Tuvalu","cap":"Funafuti","lat":-8.524,"lon":179.194,"f":"🇹🇻"},{"c":"TK","n":"توكيلاو","e":"Tokelau","cap":"فاكاوفو","lat":-9.38,"lon":-171.25,"f":"🇹🇰"},{"c":"TN","n":"تونس","e":"Tunisia","cap":"تونس","lat":36.819,"lon":10.166,"f":"🇹🇳"},{"c":"TO","n":"تونغا","e":"Tonga","cap":"Nuku‘alofa","lat":-21.137,"lon":-175.201,"f":"🇹🇴"},{"c":"TL","n":"تيمور الشرقية","e":"Timor-Leste","cap":"ديلي","lat":-8.559,"lon":125.574,"f":"🇹🇱"},{"c":"JM","n":"جامايكا","e":"Jamaica","cap":"Kingston","lat":17.997,"lon":-76.794,"f":"🇯🇲"},{"c":"GI","n":"جبل طارق","e":"Gibraltar","cap":"جبل طارق","lat":36.145,"lon":-5.353,"f":"🇬🇮"},{"c":"GL","n":"جرينلاند","e":"Greenland","cap":"نوك","lat":64.183,"lon":-51.722,"f":"🇬🇱"},{"c":"AX","n":"جزر أولاند","e":"Åland Islands","cap":"Mariehamn","lat":60.097,"lon":19.935,"f":"🇦🇽"},{"c":"VG","n":"جزر العذراء","e":"British Virgin Islands","cap":"رود تاون","lat":18.427,"lon":-64.621,"f":"🇻🇬"},{"c":"VI","n":"جزر العذراء الامريكية","e":"United States Virgin Islands","cap":"شارلوت أمالي","lat":18.342,"lon":-64.931,"f":"🇻🇮"},{"c":"KM","n":"جزر القمر","e":"Comoros","cap":"موروني","lat":-11.702,"lon":43.255,"f":"🇰🇲"},{"c":"UM","n":"جزر الولايات المتحدة الصغيرة النائية","e":"United States Minor Outlying Islands","cap":"جزيرة ويك","lat":19.28,"lon":166.65,"f":"🇺🇲"},{"c":"BV","n":"جزر بوفيه","e":"Bouvet Island","cap":"جزيرة بوفيه","lat":-54.42,"lon":3.36,"f":"🇧🇻"},{"c":"PN","n":"جزر بيتكيرن","e":"Pitcairn Islands","cap":"آدمزتاون","lat":-25.066,"lon":-130.101,"f":"🇵🇳"},{"c":"TC","n":"جزر توركس وكايكوس","e":"Turks and Caicos Islands","cap":"Cockburn Town","lat":21.461,"lon":-71.142,"f":"🇹🇨"},{"c":"SB","n":"جزر سليمان","e":"Solomon Islands","cap":"هونيارا","lat":-9.433,"lon":159.95,"f":"🇸🇧"},{"c":"FO","n":"جزر فارو","e":"Faroe Islands","cap":"توشهافن","lat":62.01,"lon":-6.772,"f":"🇫🇴"},{"c":"FK","n":"جزر فوكلاند","e":"Falkland Islands","cap":"ستانلي","lat":-51.694,"lon":-57.857,"f":"🇫🇰"},{"c":"KY","n":"جزر كايمان","e":"Cayman Islands","cap":"جورج تاون","lat":19.287,"lon":-81.374,"f":"🇰🇾"},{"c":"CK","n":"جزر كوك","e":"Cook Islands","cap":"آواروآ","lat":-21.207,"lon":-159.775,"f":"🇨🇰"},{"c":"CC","n":"جزر كوكوس","e":"Cocos (Keeling) Islands","cap":"West Island","lat":-12.157,"lon":96.823,"f":"🇨🇨"},{"c":"MH","n":"جزر مارشال","e":"Marshall Islands","cap":"Majuro","lat":7.09,"lon":171.38,"f":"🇲🇭"},{"c":"MP","n":"جزر ماريانا الشمالية","e":"Northern Mariana Islands","cap":"Saipan","lat":15.212,"lon":145.755,"f":"🇲🇵"},{"c":"CX","n":"جزيرة كريسماس","e":"Christmas Island","cap":"فلاينغ فيش كوف","lat":-10.422,"lon":105.679,"f":"🇨🇽"},{"c":"IM","n":"جزيرة مان","e":"Isle of Man","cap":"دوغلاس","lat":54.15,"lon":-4.483,"f":"🇮🇲"},{"c":"NF","n":"جزيرة نورفولك","e":"Norfolk Island","cap":"كينغستون","lat":-29.055,"lon":167.966,"f":"🇳🇫"},{"c":"HM","n":"جزيرة هيرد وجزر ماكدونالد","e":"Heard Island and McDonald Islands","cap":"جزيرة هيرد","lat":-53.08,"lon":73.5,"f":"🇭🇲"},{"c":"CF","n":"جمهورية أفريقيا الوسطى","e":"Central African Republic","cap":"Bangui","lat":4.361,"lon":18.555,"f":"🇨🇫"},{"c":"AO","n":"جمهورية أنغولا","e":"Angola","cap":"لواندا","lat":-8.837,"lon":13.234,"f":"🇦🇴"},{"c":"DO","n":"جمهورية الدومينيكان","e":"Dominican Republic","cap":"Santo Domingo","lat":18.472,"lon":-69.892,"f":"🇩🇴"},{"c":"CG","n":"جمهورية الكونغو","e":"Republic of the Congo","cap":"برازافيل","lat":-4.266,"lon":15.283,"f":"🇨🇬"},{"c":"ZA","n":"جنوب أفريقيا","e":"South Africa","cap":"بريتوريا","lat":-25.745,"lon":28.188,"f":"🇿🇦"},{"c":"SS","n":"جنوب السودان","e":"South Sudan","cap":"جوبا","lat":4.852,"lon":31.582,"f":"🇸🇸"},{"c":"GE","n":"جورجيا","e":"Georgia","cap":"تبليسي","lat":41.691,"lon":44.834,"f":"🇬🇪"},{"c":"GS","n":"جورجيا الجنوبية","e":"South Georgia","cap":"نقطة الملك إدوارد","lat":-54.283,"lon":-36.494,"f":"🇬🇸"},{"c":"DJ","n":"جيبوتي","e":"Djibouti","cap":"جيبوتي","lat":11.589,"lon":43.145,"f":"🇩🇯"},{"c":"JE","n":"جيرزي","e":"Jersey","cap":"Saint Helier","lat":49.188,"lon":-2.105,"f":"🇯🇪"},{"c":"DM","n":"دومينيكا","e":"Dominica","cap":"روسو","lat":15.302,"lon":-61.388,"f":"🇩🇲"},{"c":"RW","n":"رواندا","e":"Rwanda","cap":"كيغالي","lat":-1.95,"lon":30.059,"f":"🇷🇼"},{"c":"RU","n":"روسيا","e":"Russia","cap":"موسكو","lat":55.752,"lon":37.618,"f":"🇷🇺"},{"c":"RO","n":"رومانيا","e":"Romania","cap":"بوخارست","lat":44.432,"lon":26.106,"f":"🇷🇴"},{"c":"ZM","n":"زامبيا","e":"Zambia","cap":"لوساكا","lat":-15.407,"lon":28.287,"f":"🇿🇲"},{"c":"ZW","n":"زيمبابوي","e":"Zimbabwe","cap":"هراري","lat":-17.828,"lon":31.053,"f":"🇿🇼"},{"c":"CI","n":"ساحل العاج","e":"Ivory Coast","cap":"ياموسوكرو","lat":6.821,"lon":-5.277,"f":"🇨🇮"},{"c":"WS","n":"ساموا","e":"Samoa","cap":"أبيا","lat":-13.833,"lon":-171.767,"f":"🇼🇸"},{"c":"AS","n":"ساموا الأمريكية","e":"American Samoa","cap":"باغو باغو","lat":-14.278,"lon":-170.702,"f":"🇦🇸"},{"c":"BL","n":"سان بارتليمي","e":"Saint Barthélemy","cap":"Gustavia","lat":17.895,"lon":-62.851,"f":"🇧🇱"},{"c":"PM","n":"سان بيير وميكلون","e":"Saint Pierre and Miquelon","cap":"Saint-Pierre","lat":46.779,"lon":-56.177,"f":"🇵🇲"},{"c":"SM","n":"سان مارينو","e":"San Marino","cap":"سان مارينو","lat":43.937,"lon":12.447,"f":"🇸🇲"},{"c":"VC","n":"سانت فينسنت والغرينادين","e":"Saint Vincent and the Grenadines","cap":"كينغستاون","lat":13.155,"lon":-61.227,"f":"🇻🇨"},{"c":"KN","n":"سانت كيتس ونيفيس","e":"Saint Kitts and Nevis","cap":"باستير","lat":17.296,"lon":-62.725,"f":"🇰🇳"},{"c":"LC","n":"سانت لوسيا","e":"Saint Lucia","cap":"كاستريس","lat":13.996,"lon":-61.006,"f":"🇱🇨"},{"c":"MF","n":"سانت مارتن","e":"Saint Martin","cap":"Marigot","lat":18.068,"lon":-63.083,"f":"🇲🇫"},{"c":"SH","n":"سانت هيلينا وأسينشين وتريستان دا كونا","e":"Saint Helena, Ascension and Tristan da Cunha","cap":"جيمس تاون","lat":-15.925,"lon":-5.718,"f":"🇸🇭"},{"c":"ST","n":"ساو تومي وبرينسيب","e":"São Tomé and Príncipe","cap":"ساو تومي","lat":0.338,"lon":6.73,"f":"🇸🇹"},{"c":"LK","n":"سريلانكا","e":"Sri Lanka","cap":"كولمبو","lat":6.935,"lon":79.849,"f":"🇱🇰"},{"c":"SJ","n":"سفالبارد ويان ماين","e":"Svalbard and Jan Mayen","cap":"لونقييربين","lat":78.223,"lon":15.647,"f":"🇸🇯"},{"c":"SK","n":"سلوفاكيا","e":"Slovakia","cap":"براتيسلافا","lat":48.148,"lon":17.107,"f":"🇸🇰"},{"c":"SI","n":"سلوفينيا","e":"Slovenia","cap":"ليوبليانا","lat":46.051,"lon":14.505,"f":"🇸🇮"},{"c":"SG","n":"سنغافورة","e":"Singapore","cap":"سنغافورة","lat":1.29,"lon":103.85,"f":"🇸🇬"},{"c":"SY","n":"سوريا","e":"Syria","cap":"دمشق","lat":33.51,"lon":36.291,"f":"🇸🇾"},{"c":"SR","n":"سورينام","e":"Suriname","cap":"باراماريبو","lat":5.866,"lon":-55.167,"f":"🇸🇷"},{"c":"CH","n":"سويسرا","e":"Switzerland","cap":"برن","lat":46.948,"lon":7.447,"f":"🇨🇭"},{"c":"SL","n":"سيراليون","e":"Sierra Leone","cap":"فريتون","lat":8.487,"lon":-13.236,"f":"🇸🇱"},{"c":"SC","n":"سيشل","e":"Seychelles","cap":"فيكتوريا","lat":-4.62,"lon":55.455,"f":"🇸🇨"},{"c":"SX","n":"سينت مارتن","e":"Sint Maarten","cap":"فيليبسبورج","lat":18.026,"lon":-63.046,"f":"🇸🇽"},{"c":"MK","n":"شمال مقدونيا","e":"North Macedonia","cap":"إسكوبية","lat":41.996,"lon":21.431,"f":"🇲🇰"},{"c":"RS","n":"صيربيا","e":"Serbia","cap":"بلغراد","lat":44.804,"lon":20.465,"f":"🇷🇸"},{"c":"TJ","n":"طاجيكستان","e":"Tajikistan","cap":"Dushanbe","lat":38.536,"lon":68.779,"f":"🇹🇯"},{"c":"OM","n":"عمان","e":"Oman","cap":"مسقط","lat":23.584,"lon":58.408,"f":"🇴🇲"},{"c":"GM","n":"غامبيا","e":"Gambia","cap":"بانجول","lat":13.453,"lon":-16.578,"f":"🇬🇲"},{"c":"GH","n":"غانا","e":"Ghana","cap":"أكرا","lat":5.556,"lon":-0.197,"f":"🇬🇭"},{"c":"GD","n":"غرينادا","e":"Grenada","cap":"St. George's","lat":48.429,"lon":-58.482,"f":"🇬🇩"},{"c":"GT","n":"غواتيمالا","e":"Guatemala","cap":"مدينة غواتيمالا","lat":14.641,"lon":-90.513,"f":"🇬🇹"},{"c":"GP","n":"غوادلوب","e":"Guadeloupe","cap":"باس-تير","lat":15.997,"lon":-61.732,"f":"🇬🇵"},{"c":"GU","n":"غوام","e":"Guam","cap":"هاغاتنيا","lat":13.476,"lon":144.749,"f":"🇬🇺"},{"c":"GF","n":"غويانا","e":"French Guiana","cap":"كايين","lat":4.938,"lon":-52.335,"f":"🇬🇫"},{"c":"GY","n":"غيانا","e":"Guyana","cap":"جورج توغن","lat":6.804,"lon":-58.155,"f":"🇬🇾"},{"c":"GG","n":"غيرنزي","e":"Guernsey","cap":"سان بيتر بورت","lat":49.456,"lon":-2.535,"f":"🇬🇬"},{"c":"GN","n":"غينيا","e":"Guinea","cap":"Conakry","lat":9.538,"lon":-13.677,"f":"🇬🇳"},{"c":"GQ","n":"غينيا الاستوائية","e":"Equatorial Guinea","cap":"مالابو","lat":3.756,"lon":8.782,"f":"🇬🇶"},{"c":"GW","n":"غينيا بيساو","e":"Guinea-Bissau","cap":"بيساو","lat":11.864,"lon":-15.598,"f":"🇬🇼"},{"c":"VU","n":"فانواتو","e":"Vanuatu","cap":"Port-Vila","lat":-17.736,"lon":168.314,"f":"🇻🇺"},{"c":"FR","n":"فرنسا","e":"France","cap":"باريس","lat":48.853,"lon":2.349,"f":"🇫🇷"},{"c":"PS","n":"فلسطين","e":"Palestine","cap":"رام الله","lat":31.9,"lon":35.204,"f":"🇵🇸"},{"c":"VE","n":"فنزويلا","e":"Venezuela","cap":"كاراكاس","lat":10.488,"lon":-66.879,"f":"🇻🇪"},{"c":"FI","n":"فنلندا","e":"Finland","cap":"هلسنكي","lat":60.17,"lon":24.935,"f":"🇫🇮"},{"c":"VN","n":"فيتنام","e":"Vietnam","cap":"هانوي","lat":21.024,"lon":105.841,"f":"🇻🇳"},{"c":"FJ","n":"فيجي","e":"Fiji","cap":"سوفا","lat":-18.137,"lon":178.425,"f":"🇫🇯"},{"c":"CY","n":"قبرص","e":"Cyprus","cap":"نيقوسيا","lat":35.173,"lon":33.354,"f":"🇨🇾"},{"c":"QA","n":"قطر","e":"Qatar","cap":"الدوحة","lat":25.285,"lon":51.531,"f":"🇶🇦"},{"c":"KG","n":"قيرغيزستان","e":"Kyrgyzstan","cap":"بيشكك","lat":42.87,"lon":74.59,"f":"🇰🇬"},{"c":"CV","n":"كابو فيردي","e":"Cape Verde","cap":"برايا","lat":14.932,"lon":-23.513,"f":"🇨🇻"},{"c":"KZ","n":"كازاخستان","e":"Kazakhstan","cap":"Astana","lat":51.18,"lon":71.446,"f":"🇰🇿"},{"c":"NC","n":"كاليدونيا الجديدة","e":"New Caledonia","cap":"نوميا","lat":-22.274,"lon":166.449,"f":"🇳🇨"},{"c":"HR","n":"كرواتيا","e":"Croatia","cap":"زغرب","lat":45.814,"lon":15.978,"f":"🇭🇷"},{"c":"KH","n":"كمبوديا","e":"Cambodia","cap":"بنوم بنه","lat":11.562,"lon":104.916,"f":"🇰🇭"},{"c":"CA","n":"كندا","e":"Canada","cap":"أوتاوا","lat":45.411,"lon":-75.698,"f":"🇨🇦"},{"c":"CU","n":"كوبا","e":"Cuba","cap":"هافانا","lat":23.133,"lon":-82.383,"f":"🇨🇺"},{"c":"CW","n":"كوراساو","e":"Curaçao","cap":"ويلمستاد","lat":12.122,"lon":-68.886,"f":"🇨🇼"},{"c":"KR","n":"كوريا الجنوبية","e":"South Korea","cap":"سيول","lat":37.566,"lon":126.978,"f":"🇰🇷"},{"c":"KP","n":"كوريا الشمالية","e":"North Korea","cap":"بيونغيانغ","lat":39.034,"lon":125.754,"f":"🇰🇵"},{"c":"CR","n":"كوستاريكا","e":"Costa Rica","cap":"سان خوسيه","lat":9.934,"lon":-84.085,"f":"🇨🇷"},{"c":"XK","n":"كوسوفو","e":"Kosovo","cap":"بريشتينا","lat":42.673,"lon":21.167,"f":"🇽🇰"},{"c":"CO","n":"كولومبيا","e":"Colombia","cap":"بوغوتا","lat":4.61,"lon":-74.082,"f":"🇨🇴"},{"c":"KI","n":"كيريباتي","e":"Kiribati","cap":"جنوب تاراوا","lat":1.451,"lon":173.03,"f":"🇰🇮"},{"c":"KE","n":"كينيا","e":"Kenya","cap":"نيروبي","lat":-1.283,"lon":36.817,"f":"🇰🇪"},{"c":"RE","n":"لا ريونيون","e":"Réunion","cap":"Saint-Denis","lat":-20.882,"lon":55.45,"f":"🇷🇪"},{"c":"LV","n":"لاتفيا","e":"Latvia","cap":"ريغا","lat":56.946,"lon":24.106,"f":"🇱🇻"},{"c":"LA","n":"لاوس","e":"Laos","cap":"فيينتيان","lat":17.967,"lon":102.6,"f":"🇱🇦"},{"c":"LB","n":"لبنان","e":"Lebanon","cap":"بيروت","lat":33.893,"lon":35.502,"f":"🇱🇧"},{"c":"LU","n":"لوكسمبورغ","e":"Luxembourg","cap":"لوكسمبورغ","lat":49.61,"lon":6.133,"f":"🇱🇺"},{"c":"LY","n":"ليبيا","e":"Libya","cap":"طَرَابُلُس","lat":32.887,"lon":13.187,"f":"🇱🇾"},{"c":"LR","n":"ليبيريا","e":"Liberia","cap":"مونروفيا","lat":6.301,"lon":-10.797,"f":"🇱🇷"},{"c":"LT","n":"ليتوانيا","e":"Lithuania","cap":"فيلنيوس","lat":54.689,"lon":25.28,"f":"🇱🇹"},{"c":"LI","n":"ليختنشتاين","e":"Liechtenstein","cap":"Vaduz","lat":47.142,"lon":9.522,"f":"🇱🇮"},{"c":"LS","n":"ليسوتو","e":"Lesotho","cap":"ماسيرو","lat":-29.317,"lon":27.483,"f":"🇱🇸"},{"c":"MQ","n":"مارتينيك","e":"Martinique","cap":"فور دو فرانس","lat":14.604,"lon":-61.074,"f":"🇲🇶"},{"c":"MO","n":"ماكاو","e":"Macau","cap":"ماكاو","lat":22.199,"lon":113.544,"f":"🇲🇴"},{"c":"MW","n":"مالاوي","e":"Malawi","cap":"ليلونغوي","lat":-13.967,"lon":33.787,"f":"🇲🇼"},{"c":"MT","n":"مالطا","e":"Malta","cap":"فاليتا","lat":35.9,"lon":14.515,"f":"🇲🇹"},{"c":"ML","n":"مالي","e":"Mali","cap":"باماكو","lat":12.609,"lon":-7.975,"f":"🇲🇱"},{"c":"MY","n":"ماليزيا","e":"Malaysia","cap":"كوالالمبور","lat":3.141,"lon":101.687,"f":"🇲🇾"},{"c":"YT","n":"مايوت","e":"Mayotte","cap":"Mamoudzou","lat":-12.782,"lon":45.229,"f":"🇾🇹"},{"c":"MG","n":"مدغشقر","e":"Madagascar","cap":"أنتاناناريفو","lat":-18.914,"lon":47.536,"f":"🇲🇬"},{"c":"VA","n":"مدينة الفاتيكان","e":"Vatican City","cap":"Vatican City","lat":41.903,"lon":12.454,"f":"🇻🇦"},{"c":"EG","n":"مصر","e":"Egypt","cap":"القاهرة","lat":30.063,"lon":31.25,"f":"🇪🇬"},{"c":"MN","n":"منغوليا","e":"Mongolia","cap":"أولان باتور","lat":47.908,"lon":106.883,"f":"🇲🇳"},{"c":"MR","n":"موريتانيا","e":"Mauritania","cap":"نواكشوط","lat":18.086,"lon":-15.979,"f":"🇲🇷"},{"c":"MU","n":"موريشيوس","e":"Mauritius","cap":"بور لويس","lat":-20.162,"lon":57.499,"f":"🇲🇺"},{"c":"MZ","n":"موزمبيق","e":"Mozambique","cap":"مابوتو","lat":-25.966,"lon":32.583,"f":"🇲🇿"},{"c":"MD","n":"مولدوڤا","e":"Moldova","cap":"كيشيناو","lat":47.009,"lon":28.859,"f":"🇲🇩"},{"c":"MC","n":"موناكو","e":"Monaco","cap":"Monaco","lat":43.737,"lon":7.421,"f":"🇲🇨"},{"c":"MS","n":"مونتسرات","e":"Montserrat","cap":"بليموث","lat":16.706,"lon":-62.213,"f":"🇲🇸"},{"c":"MM","n":"ميانمار","e":"Myanmar","cap":"Naypyidaw","lat":19.737,"lon":96.207,"f":"🇲🇲"},{"c":"FM","n":"ميكرونيسيا","e":"Micronesia","cap":"Palikir","lat":6.925,"lon":158.161,"f":"🇫🇲"},{"c":"NA","n":"ناميبيا","e":"Namibia","cap":"ويندهوك","lat":-22.559,"lon":17.083,"f":"🇳🇦"},{"c":"NR","n":"ناورو","e":"Nauru","cap":"ضاحية يارين","lat":-0.551,"lon":166.925,"f":"🇳🇷"},{"c":"NP","n":"نيبال","e":"Nepal","cap":"كاتماندو","lat":27.702,"lon":85.321,"f":"🇳🇵"},{"c":"NG","n":"نيجيريا","e":"Nigeria","cap":"أبوجا","lat":9.058,"lon":7.495,"f":"🇳🇬"},{"c":"NI","n":"نيكاراغوا","e":"Nicaragua","cap":"ماناغوا","lat":12.133,"lon":-86.25,"f":"🇳🇮"},{"c":"NZ","n":"نيوزيلندا","e":"New Zealand","cap":"ويلينغتون","lat":-41.287,"lon":174.776,"f":"🇳🇿"},{"c":"NU","n":"نييوي","e":"Niue","cap":"Alofi","lat":-19.053,"lon":-169.92,"f":"🇳🇺"},{"c":"HT","n":"هايتي","e":"Haiti","cap":"بورت أو برانس","lat":18.543,"lon":-72.339,"f":"🇭🇹"},{"c":"HN","n":"هندوراس","e":"Honduras","cap":"تيغوسيغالبا","lat":14.082,"lon":-87.207,"f":"🇭🇳"},{"c":"NL","n":"هولندا","e":"Netherlands","cap":"أمستردام","lat":52.374,"lon":4.89,"f":"🇳🇱"},{"c":"HK","n":"هونغ كونغ","e":"Hong Kong","cap":"فيكتوريا","lat":44.859,"lon":-93.662,"f":"🇭🇰"},{"c":"WF","n":"واليس وفوتونا","e":"Wallis and Futuna","cap":"Mata-Utu","lat":-13.282,"lon":-176.175,"f":"🇼🇫"}];
+</script>
+<script>
+(function(){
+  const grid = document.getElementById('grid');
+  const qEl = document.getElementById('q');
+  const countEl = document.getElementById('count');
+  const loadedEl = document.getElementById('loaded');
+  const stampEl = document.getElementById('stamp');
+  const modal = document.getElementById('modal');
+  const sheet = document.getElementById('sheet');
+  const refreshBtn = document.getElementById('refresh');
+
+  const KIND = {
+    0:'clear', 1:'clear', 2:'partly', 3:'cloud',
+    45:'fog', 48:'fog',
+    51:'drizzle', 53:'drizzle', 55:'drizzle', 56:'drizzle', 57:'drizzle',
+    61:'rain', 63:'rain', 65:'rain', 66:'rain', 67:'rain', 80:'rain', 81:'rain', 82:'rain',
+    71:'snow', 73:'snow', 75:'snow', 77:'snow', 85:'snow', 86:'snow',
+    95:'thunder', 96:'thunder', 99:'thunder'
+  };
+  const LABEL = {
+    0:'صافي', 1:'صحو غالباً', 2:'غائم جزئياً', 3:'غائم',
+    45:'ضباب', 48:'ضباب متجمد',
+    51:'رذاذ خفيف', 53:'رذاذ', 55:'رذاذ كثيف', 56:'رذاذ متجمد', 57:'رذاذ متجمد كثيف',
+    61:'مطر خفيف', 63:'مطر', 65:'مطر غزير', 66:'مطر متجمد', 67:'مطر متجمد غزير',
+    71:'ثلج خفيف', 73:'ثلج', 75:'ثلج كثيف', 77:'حبيبات ثلج',
+    80:'زخات مطر خفيفة', 81:'زخات مطر', 82:'زخات مطر غزيرة',
+    85:'زخات ثلج', 86:'زخات ثلج كثيفة',
+    95:'عاصفة رعدية', 96:'عاصفة رعدية مع برد', 99:'عاصفة رعدية شديدة مع برد'
+  };
+  const CL = '#93a9c9', SUN = '#ffb454', MOON = '#c9d6ea', DROP = '#5ea9ff', BOLT = '#ffd166';
+
+  function iconSvg(kind, isDay, size){
+    const s = size || 26;
+    const open = '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+    const sun = '<circle cx="12" cy="12" r="4" fill="' + SUN + '" stroke="' + SUN + '"/><g stroke="' + SUN + '"><path d="M12 2.6v2.1M12 19.3v2.1M21.4 12h-2.1M4.7 12H2.6M18.7 5.3l-1.5 1.5M6.8 17.2l-1.5 1.5M18.7 18.7l-1.5-1.5M6.8 6.8L5.3 5.3"/></g>';
+    const moon = '<path d="M20.2 14.9A8.4 8.4 0 0 1 9.1 3.8 8.6 8.6 0 1 0 20.2 14.9z" fill="' + MOON + '" stroke="' + MOON + '"/>';
+    const cloud = '<path d="M7.6 18.2h8.8a3.2 3.2 0 0 0 .4-6.4 4.6 4.6 0 0 0-8.8-1.2 3.6 3.6 0 0 0-.4 7.6z" fill="' + CL + '" stroke="' + CL + '"/>';
+    const cloudUp = '<path d="M8.2 15.4h8.4a3 3 0 0 0 .4-6 4.4 4.4 0 0 0-8.4-1.1 3.4 3.4 0 0 0-.4 7.1z" fill="' + CL + '" stroke="' + CL + '"/>';
+    const drops = '<g stroke="' + DROP + '" stroke-width="1.8"><path d="M8.6 19.4l-.8 2.2M12.2 19.4l-.8 2.2M15.8 19.4l-.8 2.2"/></g>';
+    const ddrops = '<g stroke="' + DROP + '" stroke-width="1.8"><path d="M10 19.6l-.7 1.8M14.2 19.6l-.7 1.8"/></g>';
+    const flakes = '<g stroke="' + MOON + '" stroke-width="1.6"><path d="M8.8 19.6v2.6M7.6 20.2l2.4 1.4M10 20.2l-2.4 1.4M15.2 19.6v2.6M14 20.2l2.4 1.4M16.4 20.2L14 21.6"/></g>';
+    const bolt = '<path d="M12.8 17.6l-2.2 4h2.2l-1.2 3 3.6-4.4h-2.3l1.1-2.6z" fill="' + BOLT + '" stroke="' + BOLT + '" stroke-width="1"/>';
+    const fogLines = '<g stroke="' + CL + '" stroke-width="1.7"><path d="M5.4 19.4h13M7.4 22h9.2"/></g>';
+    switch (kind) {
+      case 'clear': return open + (isDay === 0 ? moon : sun) + '</svg>';
+      case 'partly': return open + '<circle cx="16.4" cy="7.6" r="3" fill="' + SUN + '" stroke="' + SUN + '"/><g stroke="' + SUN + '"><path d="M16.4 2.4v1.4M21.2 7.6h1.4M20.8 3.2l-1 1M12 7.6h-1.4M13 4.2l-1-1"/></g>' + cloudUp + '</svg>';
+      case 'cloud': return open + cloud + '</svg>';
+      case 'fog': return open + '<path d="M8 14.6h8.2a2.9 2.9 0 0 0 .4-5.8 4.3 4.3 0 0 0-8.2-1.1A3.4 3.4 0 0 0 8 14.6z" fill="' + CL + '" stroke="' + CL + '"/>' + fogLines + '</svg>';
+      case 'drizzle': return open + cloudUp + ddrops + '</svg>';
+      case 'rain': return open + cloudUp + drops + '</svg>';
+      case 'snow': return open + cloudUp + flakes + '</svg>';
+      case 'thunder': return open + cloudUp + bolt + '</svg>';
+      default: return open + cloud + '</svg>';
+    }
+  }
+
+  function wx(code, isDay){
+    const kind = KIND[code] || 'cloud';
+    return { kind: kind, label: LABEL[code] || 'حالة غير معروفة', svg: iconSvg(kind, isDay, 26) };
+  }
+
+  function flagUrl(cc, w){ return 'https://flagcdn.com/w' + (w || 80) + '/' + String(cc).toLowerCase() + '.png'; }
+  function flagHtml(c, w){
+    return '<img class="flag" src="' + flagUrl(c.c, w) + '" alt="" loading="lazy" data-emoji="' + (c.f || '🏳️') + '">';
+  }
+  window.addEventListener('error', function(e){
+    const t = e.target;
+    if (t && t.tagName === 'IMG' && t.classList && t.classList.contains('flag')) {
+      const span = document.createElement('span');
+      span.className = 'flag flag-fallback';
+      span.textContent = t.dataset.emoji || '🏳️';
+      t.replaceWith(span);
+    }
+  }, true);
+
+  const data = {};   // cca2 -> weather
+  const cards = {};  // cca2 -> element
+
+  const norm = s => (s || '')
+    .toString()
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي')
+    .trim()
+    .toLowerCase();
+
+  const ordered = COUNTRIES.slice().sort((a, b) => {
+    if (a.c === 'EG') return -1;
+    if (b.c === 'EG') return 1;
+    return a.n.localeCompare(b.n, 'ar');
+  });
+
+  function esc(s){
+    return String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  }
+
+  function buildCard(c){
+    const el = document.createElement('article');
+    el.className = 'card loading';
+    el.dataset.c = c.c;
+    el.tabIndex = 0;
+    el.innerHTML =
+      '<div class="row1">' + flagHtml(c, 80) + '<h2 class="name">' + esc(c.n) + '</h2></div>' +
+      '<div class="cap">' + esc(c.cap || '') + '</div>' +
+      '<div class="temp"><span class="ico pulse">' + '<svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="rgba(255,255,255,.18)"/></svg>' + '</span><span class="t" dir="ltr">…</span></div>' +
+      '<div class="desc pulse">بيتحمّل</div>' +
+      '<div class="meta"><span class="hum">الرطوبة —</span><span class="wind">الرياح —</span></div>';
+    if (c.c === 'EG') {
+      const b = document.createElement('span');
+      b.className = 'badge'; b.textContent = 'بلدك';
+      el.appendChild(b);
+    }
+    el.addEventListener('click', () => openSheet(c));
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSheet(c); } });
+    cards[c.c] = el;
+    return el;
+  }
+
+  function paint(c, w){
+    const el = cards[c.c]; if (!el || !w || !w.current) return;
+    const cur = w.current;
+    const info = wx(cur.weather_code, cur.is_day);
+    const t = Math.round(cur.temperature_2m);
+    data[c.c] = { w: w, label: info.label, kind: info.kind, t: t };
+    el.classList.remove('loading');
+    el.querySelector('.ico').innerHTML = iconSvg(info.kind, cur.is_day, 26);
+    el.querySelector('.ico').classList.remove('pulse');
+    el.querySelector('.t').textContent = t + '°';
+    const desc = el.querySelector('.desc');
+    desc.textContent = info.label;
+    desc.classList.remove('pulse');
+    el.querySelector('.hum').textContent = 'الرطوبة ' + Math.round(cur.relative_humidity_2m) + '%';
+    el.querySelector('.wind').textContent = 'الرياح ' + Math.round(cur.wind_speed_10m) + ' كم/س';
+    el.title = c.n + ' — ' + info.label + '، ' + t + '°';
+  }
+
+  function paintError(c){
+    const el = cards[c.c]; if (!el) return;
+    el.classList.remove('loading');
+    el.querySelector('.ico').innerHTML = '';
+    el.querySelector('.ico').classList.remove('pulse');
+    el.querySelector('.t').textContent = '—';
+    const desc = el.querySelector('.desc');
+    desc.textContent = 'تعذر التحميل';
+    desc.classList.add('err');
+    desc.classList.remove('pulse');
+  }
+
+  async function fetchBatch(list, tries){
+    tries = tries || 0;
+    const lat = list.map(c => c.lat).join(',');
+    const lon = list.map(c => c.lon).join(',');
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon +
+      '&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,pressure_msl' +
+      '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+      '&timezone=auto&forecast_days=1';
+    try {
+      const r = await fetch(url, {cache:'no-store'});
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      let d = await r.json();
+      if (!Array.isArray(d)) d = [d];
+      d.forEach((w, i) => { if (list[i]) paint(list[i], w); });
+      list.forEach((c, i) => { if (!d[i]) paintError(c); });
+    } catch (e) {
+      if (tries < 1) { await new Promise(r => setTimeout(r, 1500)); return fetchBatch(list, tries + 1); }
+      list.forEach(paintError);
+    }
+  }
+
+  let loadingRun = 0;
+  async function loadAll(){
+    const run = ++loadingRun;
+    loadedEl.textContent = 'بيتحمّل…';
+    loadedEl.classList.add('pulse');
+    let done = 0;
+    const SIZE = 20;
+    for (let i = 0; i < ordered.length; i += SIZE){
+      if (run !== loadingRun) return;
+      const chunk = ordered.slice(i, i + SIZE);
+      await fetchBatch(chunk);
+      done += chunk.length;
+      loadedEl.textContent = done + ' من ' + ordered.length + ' بلد';
+    }
+    if (run !== loadingRun) return;
+    loadedEl.classList.remove('pulse');
+    loadedEl.textContent = 'كل البلاد (' + ordered.length + ') اتحدّثت';
+    stampEl.textContent = new Date().toLocaleString('ar-EG', {hour:'2-digit', minute:'2-digit', day:'2-digit', month:'2-digit'});
+    openFromHash();
+  }
+
+  function openFromHash(){
+    const h = (location.hash || '').replace('#', '').trim().toUpperCase();
+    if (h.length === 2 || h.length === 3) {
+      const c = COUNTRIES.find(x => x.c === h);
+      if (c) openSheet(c);
+    }
+  }
+  window.addEventListener('hashchange', openFromHash);
+
+  function openSheet(c){
+    const d = data[c.c];
+    const w = d && d.w;
+    let body;
+    if (!w){
+      body = '<div class="big"><span class="t" dir="ltr">…</span><div><div class="d">لسه بيتحمّل، جرّب بعد لحظة</div></div></div>';
+    } else {
+      const cur = w.current, day = w.daily || {};
+      const info = wx(cur.weather_code, cur.is_day);
+      const localTime = cur.time ? cur.time.slice(11, 16) : '';
+      body =
+        '<div class="big"><span class="ic">' + iconSvg(info.kind, cur.is_day, 42) + '</span>' +
+        '<div><div class="t" dir="ltr">' + Math.round(cur.temperature_2m) + '°</div>' +
+        '<div class="d">' + info.label + ' · بتحس كأنها ' + Math.round(cur.apparent_temperature) + '°</div></div></div>' +
+        '<div class="grid2">' +
+          cell('الحرارة العظمى', fmt(day.temperature_2m_max && day.temperature_2m_max[0], '°')) +
+          cell('الحرارة الصغرى', fmt(day.temperature_2m_min && day.temperature_2m_min[0], '°')) +
+          cell('الرطوبة', Math.round(cur.relative_humidity_2m) + '%') +
+          cell('سرعة الرياح', Math.round(cur.wind_speed_10m) + ' كم/س') +
+          cell('احتمال المطر', fmt(day.precipitation_probability_max && day.precipitation_probability_max[0], '%')) +
+          cell('الضغط الجوي', Math.round(cur.pressure_msl) + ' hPa') +
+        '</div>' +
+        '<p class="cap2" style="margin-top:14px">' + (localTime ? 'التوقيت المحلي هناك: ' + localTime + ' · ' : '') + 'المنطقة الزمنية: ' + esc(w.timezone || '—') + '</p>';
+    }
+    sheet.innerHTML =
+      '<div class="head">' + flagHtml(c, 160) +
+      '<div><h2>' + esc(c.n) + '</h2><p class="cap2">' + esc(c.cap || '') + ' · ' + esc(c.e) + '</p></div>' +
+      '<button class="close" id="closeBtn" aria-label="إغلاق">✕</button></div>' + body;
+    modal.hidden = false;
+    document.getElementById('closeBtn').onclick = () => { modal.hidden = true; };
+  }
+
+  const fmt = (v, unit) => (v === undefined || v === null) ? '—' : Math.round(v) + unit;
+  const cell = (k, v) => '<div class="cell"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
+
+  modal.addEventListener('click', e => { if (e.target === modal) modal.hidden = true; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') modal.hidden = true; });
+
+  function applyFilter(){
+    const q = norm(qEl.value);
+    let shown = 0;
+    ordered.forEach(c => {
+      const el = cards[c.c]; if (!el) return;
+      const hay = norm(c.n + ' ' + (c.cap || '') + ' ' + (c.e || '') + ' ' + c.c);
+      const ok = !q || hay.indexOf(q) !== -1;
+      el.style.display = ok ? '' : 'none';
+      if (ok) shown++;
+    });
+    countEl.textContent = q ? shown + ' نتيجة' : '';
+    let empty = grid.querySelector('.empty');
+    if (!shown){
+      if (!empty){
+        empty = document.createElement('div');
+        empty.className = 'empty';
+        empty.textContent = 'مفيش بلد بالاسم ده. جرّب تكتبه بالإنجليزي.';
+        grid.appendChild(empty);
+      }
+    } else if (empty) empty.remove();
+  }
+  qEl.addEventListener('input', applyFilter);
+  qEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter'){
+      const first = ordered.find(c => cards[c.c].style.display !== 'none');
+      if (first) openSheet(first);
+    }
+  });
+  refreshBtn.addEventListener('click', () => { refreshBtn.disabled = true; loadAll().finally(() => { refreshBtn.disabled = false; }); });
+
+  const frag = document.createDocumentFragment();
+  ordered.forEach(c => frag.appendChild(buildCard(c)));
+  grid.appendChild(frag);
+  applyFilter();
+  loadAll();
+})();
+</script>
+</body>
+</html>
